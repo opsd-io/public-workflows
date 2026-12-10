@@ -45,7 +45,7 @@ permissions:
 jobs:
   matrix:
     name: Generate compatibility matrix
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
@@ -76,7 +76,7 @@ jobs:
   plan:
     name: ${{ matrix.provider }} / ${{ matrix.scenario }} / ${{ matrix.iac_tool }}
     needs: matrix
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
