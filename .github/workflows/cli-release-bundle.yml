@@ -22,18 +22,18 @@ on:
         description: JSON array of labels for the Linux runner.
         required: false
         type: string
-        default: '["self-hosted", "Linux", "X64"]'
+        default: '["ubuntu-latest"]'
       macos-runner:
         description: JSON array of labels for the macOS runner.
         required: false
         type: string
-        default: '["self-hosted", "macOS", "ARM64"]'
+        default: '["macos-latest"]'
 
 permissions:
   contents: write
 
 concurrency:
-  group: cli-release-bundle-${{ github.repository }}-${{ github.ref_name }}
+  group: cli-release-bundle-${{ github.repository }}-${{ inputs.release-tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -49,7 +49,11 @@ jobs:
         uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
           ref: ${{ inputs.checkout-ref || github.ref }}
+      - name: Set up repository Ruby on GitHub-hosted runner
+        if: runner.environment == 'github-hosted'
+        uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1
       - name: Set up Ruby with rbenv
+        if: runner.environment == 'self-hosted'
         shell: bash
         run: |
           export RBENV_ROOT="${RBENV_ROOT:-${HOME}/.rbenv}"
@@ -75,7 +79,8 @@ jobs:
           echo "OPSD_RUBY_BIN=${ruby_bin}" >> "${GITHUB_ENV}"
       - name: Run unit tests
         run: |
-          RUBY_BIN="${OPSD_RUBY_BIN}" "${OPSD_RUBY_BIN}" -Ilib:test -e 'Dir["test/*_test.rb"].sort.each { |f| load f }'
+          ruby_bin="${OPSD_RUBY_BIN:-$(command -v ruby)}"
+          RUBY_BIN="${ruby_bin}" "${ruby_bin}" -Ilib:test -e 'Dir["test/*_test.rb"].sort.each { |f| load f }'
 
       - name: Set up locked Python test dependencies
         if: hashFiles('test/mcp/uv.lock') != ''
@@ -148,7 +153,11 @@ jobs:
         uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
           ref: ${{ inputs.checkout-ref || github.ref }}
+      - name: Set up repository Ruby on GitHub-hosted runner
+        if: runner.environment == 'github-hosted'
+        uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1
       - name: Set up Ruby with rbenv
+        if: runner.environment == 'self-hosted'
         shell: bash
         run: |
           export RBENV_ROOT="${RBENV_ROOT:-${HOME}/.rbenv}"
@@ -174,7 +183,8 @@ jobs:
           echo "OPSD_RUBY_BIN=${ruby_bin}" >> "${GITHUB_ENV}"
       - name: Run unit tests
         run: |
-          RUBY_BIN="${OPSD_RUBY_BIN}" "${OPSD_RUBY_BIN}" -Ilib:test -e 'Dir["test/*_test.rb"].sort.each { |f| load f }'
+          ruby_bin="${OPSD_RUBY_BIN:-$(command -v ruby)}"
+          RUBY_BIN="${ruby_bin}" "${ruby_bin}" -Ilib:test -e 'Dir["test/*_test.rb"].sort.each { |f| load f }'
 
       - name: Set up locked Python test dependencies
         if: hashFiles('test/mcp/uv.lock') != ''
