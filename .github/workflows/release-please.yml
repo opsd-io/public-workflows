@@ -53,6 +53,10 @@ on:
         required: false
         type: boolean
         default: false
+    outputs:
+      released-tag:
+        description: Tag of the GitHub Release created by this run, if any.
+        value: ${{ jobs.release.outputs.release_created == 'true' && jobs.release.outputs.tag_name || '' }}
 
 permissions:
   contents: write
