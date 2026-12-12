@@ -124,7 +124,7 @@ jobs:
         run: |
           bundle=$(find dist -maxdepth 1 -name '*.tar.gz' -print -quit)
           bundle_name=${bundle##*/}
-          sha256sum "$bundle" > "dist/${bundle_name}.sha256"
+          (cd dist && sha256sum "$bundle_name") > "dist/${bundle_name}.sha256"
       - name: Wait for GitHub Release
         shell: bash
         env:
@@ -228,7 +228,7 @@ jobs:
         run: |
           bundle=$(find dist -maxdepth 1 -name '*.tar.gz' -print -quit)
           bundle_name=${bundle##*/}
-          shasum -a 256 "$bundle" > "dist/${bundle_name}.sha256"
+          (cd dist && shasum -a 256 "$bundle_name") > "dist/${bundle_name}.sha256"
       - name: Wait for GitHub Release
         shell: bash
         env:
