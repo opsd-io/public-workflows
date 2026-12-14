@@ -26,27 +26,30 @@ This repository also runs `actionlint` against its own GitHub Actions workflows 
 
 For production use, prefer a versioned tag or commit SHA instead of `@main`.
 
-## Self-hosted runner requirements
+## Runner requirements
 
-The CLI release bundle workflow uses self-hosted runners because it publishes
-native bundles for Linux x64 and macOS ARM64. The runner group must allow the
-repositories that use the workflow and must expose these labels:
+Terraform module checks use GitHub-hosted `ubuntu-latest` runners with
+`contents: read`. They run without a backend, cloud credentials or access
+to the self-hosted pool used for private integration tests.
 
-- Linux: `self-hosted`, `Linux`, `X64`;
-- macOS Apple Silicon: `self-hosted`, `macOS`, `ARM64`.
+### Optional self-hosted bundle runners
 
-Both runners need the following tools available to the runner service user:
+CLI release bundles default to `ubuntu-latest` and `macos-latest`. When
+overriding `linux-runner` or `macos-runner` with self-hosted labels, allow
+the calling repository to use the selected runner group.
 
-- `rbenv`;
-- the `ruby-build` plugin for `rbenv`;
-- `git`, `curl`, and standard shell tools;
+Both self-hosted runners need these tools for the runner service account.
+
+- `rbenv`
+- the `ruby-build` plugin for `rbenv`
+- `git`, `curl`, and standard shell tools
 - GitHub CLI (`gh`), used to locate the GitHub Release and upload assets.
 
 Ruby is selected from the repository's `.ruby-version` file. The runner should
 have that version installed through `rbenv`, or the `ruby-build` plugin must be
 able to build it. Ruby must not be installed separately through Homebrew.
 
-### Linux runner
+#### Linux runner
 
 The Linux runner needs a compiler toolchain and Ruby build dependencies. On
 Ubuntu, install at least:
@@ -58,7 +61,7 @@ build-essential libffi-dev libyaml-dev libssl-dev zlib1g-dev
 The runner service user must own its `rbenv` directory and have the
 `ruby-build` plugin under `${RBENV_ROOT}/plugins/ruby-build`.
 
-### macOS runner
+#### macOS runner
 
 The macOS runner needs Xcode Command Line Tools. `ruby-build` may use Homebrew
 libraries such as `openssl@3` and `libyaml` as build dependencies, but Ruby

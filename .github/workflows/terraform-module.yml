@@ -28,7 +28,7 @@ env:
 jobs:
   checks:
     name: ${{ matrix.iac-tool }} checks
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     strategy:
