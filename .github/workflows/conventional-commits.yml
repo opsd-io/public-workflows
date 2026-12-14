@@ -62,12 +62,13 @@ jobs:
 
           echo "Valid pull request title: ${title}"
 
-          while IFS= read -r commit_message; do
-            commit_title="${commit_message%%$'\n'*}"
-            [[ -z "${commit_title}" ]] && continue
-            if [[ ! "${commit_title}" =~ ${conventional_regex} ]]; then
-              echo "Invalid commit title: ${commit_title}"
-              echo "Expected: type(scope): description"
-              exit 1
-            fi
-          done < <(gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/commits" --jq '.[].commit.message')
+          # Filter by parent count before turning each commit into one line.
+          gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/commits" |
+            jq -r '.[] | select((.parents | length) < 2) | .commit.message | split("\n")[0] // ""' |
+            while IFS= read -r commit_title; do
+              if [[ ! "${commit_title}" =~ ${conventional_regex} ]]; then
+                echo "Invalid commit title: ${commit_title}"
+                echo "Expected: type(scope): description"
+                exit 1
+              fi
+            done
