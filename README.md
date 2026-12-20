@@ -111,6 +111,21 @@ with:
 Release Please will update that file in the release PR so the source version,
 tag, changelog, and generated artifacts remain aligned.
 
+### Optional CLI coverage
+
+The `update-cli-coverage` input defaults to `false`. OPSd CLI enables it
+with `version-file` after the Linux qualification uploads `cli-unit-coverage`
+in the same workflow run. The release step downloads `coverage.json` and
+runs the caller's `scripts/ci/coverage/release.rb` from the qualified `main`
+checkout. It supplies the report path, a temporary copy of the release PR's
+README and the candidate version. The step stages the updated README with
+the version file and pushes once to `release-please--branches--main`.
+
+A missing or rejected report or a stale release branch stops the update.
+The option uses the existing runner, token permissions and outputs. No
+additional secrets are required. Run `bash tests/release-coverage.sh` with
+Git, Ruby and jq for an offline check.
+
 ### Merge policy
 
 Repositories using this workflow must use squash merging for pull requests
