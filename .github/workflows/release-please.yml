@@ -48,6 +48,11 @@ on:
         required: false
         type: string
         default: main
+      update-cli-coverage:
+        description: Include the qualified CLI coverage report in the version commit of a release PR.
+        required: false
+        type: boolean
+        default: false
       publish-bundle:
         description: Build and publish CLI bundles after a release is created.
         required: false
@@ -126,9 +131,18 @@ jobs:
           target-branch: ${{ inputs.target-branch }}
           release-as: ${{ inputs.release-as }}
 
+      - name: Download qualified CLI coverage from this run
+        if: ${{ steps.release.outputs.pr != '' && inputs.update-cli-coverage && inputs.version-file != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-unit-coverage
+          path: ${{ runner.temp }}/cli-coverage
+          digest-mismatch: error
+
       - name: Update source version file
         if: ${{ steps.release.outputs.pr != '' && inputs.version-file != '' }}
         env:
+          UPDATE_CLI_COVERAGE: ${{ inputs.update-cli-coverage }}
           RELEASE_PR: ${{ steps.release.outputs.pr }}
           VERSION_FILE: ${{ inputs.version-file }}
         run: |
@@ -146,6 +160,19 @@ jobs:
           fi
 
           git fetch origin "${release_branch}"
+          if [[ "$UPDATE_CLI_COVERAGE" == true ]]; then
+            # Run the updater from the qualified main checkout, never from the PR.
+            [[ "$release_branch" == "release-please--branches--main" ]]
+            git fetch --no-tags origin refs/heads/main
+            if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]] ||
+               ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$release_branch"; then
+              echo "::error::Release PR must include the current qualified main commit."
+              exit 1
+            fi
+            git show "origin/$release_branch:README.md" > "$RUNNER_TEMP/release-readme.md"
+            ruby scripts/ci/coverage/release.rb "$RUNNER_TEMP/cli-coverage/coverage.json" \
+              "$RUNNER_TEMP/release-readme.md" "$release_version"
+          fi
           git checkout -B "${release_branch}" "origin/${release_branch}"
 
           ruby - "${VERSION_FILE}" "${release_version}" <<'RUBY'
@@ -155,13 +182,22 @@ jobs:
             /(VERSION\s*=\s*["'])\d+\.\d+\.\d+(?:-[\w.]+)?(?:\+[\w.-]+)?(["'])/,
             "\\1#{version}\\2"
           )
-          abort "Could not find a Ruby VERSION assignment in #{path}" if updated == content
+          abort "Could not find a Ruby VERSION assignment in #{path}" unless Regexp.last_match
           File.write(path, updated)
           RUBY
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "${VERSION_FILE}"
+          if [[ "$UPDATE_CLI_COVERAGE" == true ]]; then
+            [[ -f README.md && ! -L README.md ]]
+            cp "$RUNNER_TEMP/release-readme.md" README.md
+            git add -- README.md
+          fi
+          if git diff --cached --quiet; then
+            echo "Release files are already current."
+            exit 0
+          fi
           git commit -m "chore: update source version to ${release_version}"
           git push origin "HEAD:${release_branch}"
 
