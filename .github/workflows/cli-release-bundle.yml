@@ -3,6 +3,11 @@ name: CLI release bundle
 on:
   workflow_call:
     inputs:
+      qualify-candidate:
+        description: Require native and combined checks from scripts/ci/qualify_candidate.rb before publication.
+        required: false
+        type: boolean
+        default: false
       build-script:
         description: Path to the portable bundle build script.
         required: false
@@ -37,18 +42,24 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GH_TOKEN: ${{ github.token }}
+  RELEASE_TAG: ${{ inputs.release-tag || github.ref_name }}
 
 jobs:
   linux:
     name: Linux x64 bundle
     runs-on: ${{ fromJSON(inputs.linux-runner) }}
     timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      revision: ${{ steps.source.outputs.commit }}
     steps:
       - name: Check out tagged source
+        id: source
         uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
-          ref: ${{ inputs.checkout-ref || github.ref }}
+          ref: ${{ inputs.qualify-candidate && format('refs/tags/{0}', env.RELEASE_TAG) || inputs.checkout-ref || github.ref }}
+          persist-credentials: false
       - name: Set up repository Ruby on GitHub-hosted runner
         if: runner.environment == 'github-hosted'
         uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1
@@ -125,34 +136,43 @@ jobs:
           bundle=$(find dist -maxdepth 1 -name '*.tar.gz' -print -quit)
           bundle_name=${bundle##*/}
           (cd dist && sha256sum "$bundle_name") > "dist/${bundle_name}.sha256"
-      - name: Wait for GitHub Release
+      - name: Qualify native candidate
+        if: inputs.qualify-candidate
         shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.release-tag || github.ref_name }}
-          GH_REPO: ${{ github.repository }}
+          CHECKOUT_REF: ${{ inputs.checkout-ref }}
         run: |
-          attempt=1
-          while ! gh release view "${RELEASE_TAG}" --repo "${GH_REPO}" >/dev/null 2>&1 && [ "$attempt" -le 12 ]; do
-            attempt=$((attempt + 1))
-            sleep 5
-          done
-          gh release view "${RELEASE_TAG}" --repo "${GH_REPO}" >/dev/null 2>&1 && exit 0
-          echo "GitHub Release ${RELEASE_TAG} was not found" >&2
-          exit 1
-      - name: Upload release assets
-        env:
-          GH_REPO: ${{ github.repository }}
-        run: gh release upload "${{ inputs.release-tag || github.ref_name }}" --repo "${GH_REPO}" dist/*.tar.gz dist/*.sha256 --clobber
+          if [[ -n "$CHECKOUT_REF" && "$CHECKOUT_REF" != "$RELEASE_TAG" && "$CHECKOUT_REF" != "refs/tags/$RELEASE_TAG" ]]; then
+            echo "::error::Build the release from its own tag."
+            exit 1
+          fi
+          "${OPSD_RUBY_BIN:-ruby}" scripts/ci/qualify_candidate.rb "$RELEASE_TAG" linux_amd64 dist
+      - name: Stage native candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-bundle-linux_amd64
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
   macos:
     name: macOS ARM64 bundle
     runs-on: ${{ fromJSON(inputs.macos-runner) }}
     timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      revision: ${{ steps.source.outputs.commit }}
     steps:
       - name: Check out tagged source
+        id: source
         uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
-          ref: ${{ inputs.checkout-ref || github.ref }}
+          ref: ${{ inputs.qualify-candidate && format('refs/tags/{0}', env.RELEASE_TAG) || inputs.checkout-ref || github.ref }}
+          persist-credentials: false
       - name: Set up repository Ruby on GitHub-hosted runner
         if: runner.environment == 'github-hosted'
         uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1
@@ -229,21 +249,103 @@ jobs:
           bundle=$(find dist -maxdepth 1 -name '*.tar.gz' -print -quit)
           bundle_name=${bundle##*/}
           (cd dist && shasum -a 256 "$bundle_name") > "dist/${bundle_name}.sha256"
-      - name: Wait for GitHub Release
+      - name: Qualify native candidate
+        if: inputs.qualify-candidate
         shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.release-tag || github.ref_name }}
-          GH_REPO: ${{ github.repository }}
+          CHECKOUT_REF: ${{ inputs.checkout-ref }}
         run: |
-          attempt=1
-          while ! gh release view "${RELEASE_TAG}" --repo "${GH_REPO}" >/dev/null 2>&1 && [ "$attempt" -le 12 ]; do
-            attempt=$((attempt + 1))
-            sleep 5
-          done
-          gh release view "${RELEASE_TAG}" --repo "${GH_REPO}" >/dev/null 2>&1 && exit 0
-          echo "GitHub Release ${RELEASE_TAG} was not found" >&2
-          exit 1
-      - name: Upload release assets
+          if [[ -n "$CHECKOUT_REF" && "$CHECKOUT_REF" != "$RELEASE_TAG" && "$CHECKOUT_REF" != "refs/tags/$RELEASE_TAG" ]]; then
+            echo "::error::Build the release from its own tag."
+            exit 1
+          fi
+          "${OPSD_RUBY_BIN:-ruby}" scripts/ci/qualify_candidate.rb "$RELEASE_TAG" darwin_arm64 dist
+      - name: Stage native candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-bundle-darwin_arm64
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    name: Verify and publish both bundles
+    needs: [linux, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Check both builds used the same revision
+        env:
+          LINUX_SHA: ${{ needs.linux.outputs.revision }}
+          MACOS_SHA: ${{ needs.macos.outputs.revision }}
+        run: test -n "$LINUX_SHA" && test "$LINUX_SHA" = "$MACOS_SHA"
+      - name: Check out candidate verification code
+        if: inputs.qualify-candidate
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          ref: ${{ needs.linux.outputs.revision }}
+          persist-credentials: false
+      - name: Set up repository Ruby
+        if: inputs.qualify-candidate
+        uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1
+      - name: Collect Linux candidate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-bundle-linux_amd64
+          path: dist
+          digest-mismatch: error
+      - name: Collect macOS candidate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-bundle-darwin_arm64
+          path: dist
+          digest-mismatch: error
+      - name: Verify archive pair
+        if: inputs.qualify-candidate
+        shell: bash
+        run: |
+          files=(dist/*.tar.gz dist/*.tar.gz.sha256)
+          test "${#files[@]}" -eq 4
+          ruby scripts/ci/qualify_candidate.rb "$RELEASE_TAG" all dist
+      - name: Upload missing release assets
         env:
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "${{ inputs.release-tag || github.ref_name }}" --repo "${GH_REPO}" dist/*.tar.gz dist/*.sha256 --clobber
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..12}; do
+            if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/assets"; then
+              break
+            fi
+            if [[ "$attempt" == 12 ]]; then
+              echo "::error::GitHub Release $RELEASE_TAG was not found"
+              exit 1
+            fi
+            sleep 5
+          done
+
+          # Compare the complete set before adding anything. A retry must
+          # never replace a file that someone may already have downloaded.
+          missing=()
+          for file in dist/*.tar.gz dist/*.tar.gz.sha256; do
+            test -f "$file"
+            name=${file##*/}
+            if grep -Fxq -- "$name" "$RUNNER_TEMP/assets"; then
+              gh release download "$RELEASE_TAG" --pattern "$name" --output - > "$RUNNER_TEMP/previous"
+              cmp -s "$file" "$RUNNER_TEMP/previous" || {
+                echo "::error::Published $name differs from the candidate. Keep the original and investigate."
+                exit 1
+              }
+            else
+              missing+=("$file")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            gh release upload "$RELEASE_TAG" "${missing[@]}"
+          fi
