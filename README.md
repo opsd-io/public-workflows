@@ -162,10 +162,25 @@ jobs:
     uses: opsd-io/public-workflows/.github/workflows/cli-release-bundle.yml@main
 ```
 
-The workflow runs unit tests and builds Linux x64 and macOS ARM64 portable
-bundles in parallel. It uploads each bundle and its SHA-256 checksum to the
-GitHub Release for the pushed tag. Both runners select the Ruby version from
-the checked-out repository's `.ruby-version` file.
+The workflow runs tests and builds Linux x64 and macOS ARM64 bundles in
+parallel with read-only repository access. Each runner uses `.ruby-version`.
+Both archives and SHA-256 files are staged as separate platform artifacts
+for seven days. Only the final GitHub-hosted Ubuntu job has `contents: write`
+and uses the built-in token for release uploads. No caller secrets are needed.
+
+Both `release-please.yml` and `cli-release-bundle.yml` accept the boolean
+`qualify-candidate` input, disabled by default for other callers. When enabled,
+`release-tag` selects the exact tag and any supplied `checkout-ref` must be
+that tag or its full tag ref. The tagged repository must provide
+`scripts/ci/qualify_candidate.rb`. The workflow runs it with the tag,
+`linux_amd64` or `darwin_arm64`, and `dist` on each native runner. The final job
+requires matching checkout revisions, verifies both artifact downloads and
+runs the same script with `all` against the combined directory before upload.
+
+To resume a partial upload, retry failed jobs in the same run while artifacts
+are available. Identical assets are skipped. A conflicting asset stops the
+upload without replacing published files. Run `bash tests/release-bundles.sh`
+to check these paths offline with a simulated release.
 
 See the [central OPSd contribution guide](https://github.com/opsd-io/.github/blob/main/CONTRIBUTING.md)
 for workflow conventions, linting, security requirements, and validation

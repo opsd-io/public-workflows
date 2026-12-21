@@ -3,6 +3,11 @@ name: Release Please
 on:
   workflow_call:
     inputs:
+      qualify-candidate:
+        description: Require native and combined checks from scripts/ci/qualify_candidate.rb before publication.
+        required: false
+        type: boolean
+        default: false
       release-type:
         description: Release Please release strategy, for example simple, ruby, or terraform-module.
         required: false
@@ -206,5 +211,6 @@ jobs:
     needs: release
     uses: ./.github/workflows/cli-release-bundle.yml
     with:
+      qualify-candidate: ${{ inputs.qualify-candidate }}
       checkout-ref: ${{ needs.release.outputs.tag_name }}
       release-tag: ${{ needs.release.outputs.tag_name }}
