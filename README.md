@@ -1,5 +1,15 @@
-# public-workflows
-Public reusable GitHub Actions workflows shared by OPSd repositories.
+<a href="https://opsd.io/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://opsd.io/logo_white.svg">
+    <img src="https://opsd.io/logo_dark.svg" alt="OPSd" width="136" height="44">
+  </picture>
+</a>
+
+# Public GitHub Actions workflows
+
+Reuse OPSd checks in your repository, prepare releases and publish CLI
+bundles. Start with the [Terraform module checks](#terraform-module-checks)
+or browse the [workflow definitions](.github/workflows).
 
 ## Terraform module checks
 
@@ -43,7 +53,9 @@ Both self-hosted runners need these tools for the runner service account.
 - `rbenv`
 - the `ruby-build` plugin for `rbenv`
 - `git`, `curl`, and standard shell tools
-- GitHub CLI (`gh`), used to locate the GitHub Release and upload assets.
+
+The final upload job uses `gh` on GitHub-hosted Ubuntu. The native
+build runners do not upload releases.
 
 Ruby is selected from the repository's `.ruby-version` file. The runner should
 have that version installed through `rbenv`, or the `ruby-build` plugin must be
@@ -168,10 +180,18 @@ Both archives and SHA-256 files are staged as separate platform artifacts
 for seven days. Only the final GitHub-hosted Ubuntu job has `contents: write`
 and uses the built-in token for release uploads. No caller secrets are needed.
 
-Both `release-please.yml` and `cli-release-bundle.yml` accept the boolean
-`qualify-candidate` input, disabled by default for other callers. When enabled,
-`release-tag` selects the exact tag and any supplied `checkout-ref` must be
-that tag or its full tag ref. The tagged repository must provide
+Both paths support `qualify-candidate`, which defaults to `false`.
+Choose the inputs for the workflow you call.
+
+- [Release Please](.github/workflows/release-please.yml) uses `publish-bundle: true`
+  to build a bundle for a newly created release. It passes the tag to the
+  bundle workflow automatically.
+- [CLI release bundle](.github/workflows/cli-release-bundle.yml) accepts
+  `release-tag` and `checkout-ref` directly. When qualifying a candidate,
+  set `release-tag` to the exact tag. If supplied, `checkout-ref` must
+  match the tag or its full tag ref.
+
+The tagged repository must provide
 `scripts/ci/qualify_candidate.rb`. The workflow runs it with the tag,
 `linux_amd64` or `darwin_arm64`, and `dist` on each native runner. The final job
 requires matching checkout revisions, verifies both artifact downloads and
