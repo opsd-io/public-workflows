@@ -7,15 +7,15 @@ ruby -ryaml -e '
   workflow_call = workflow.fetch(true).fetch("workflow_call")
   inputs = workflow_call.fetch("inputs")
   abort "release type should remain a wrapper input" unless inputs.key?("release-type")
+  abort "manifest config must be opt-in" unless inputs.dig("config-file", "default") == ""
   steps = workflow.fetch("jobs").fetch("release").fetch("steps")
-  generator = steps.find { |step| step["name"] == "Create shared Release Please configuration" }
-  abort "default config generation should be conditional" unless generator.fetch("if").include?("inputs.config-file")
-  abort "generated config should include the selected release type" unless generator.fetch("run").include?("${{ inputs.release-type }}")
+  abort "workflow must not generate an ephemeral manifest config" if steps.any? { |step| step["name"] == "Create shared Release Please configuration" }
 
   action = steps.find { |step| step["uses"]&.start_with?("googleapis/release-please-action@") }
   with = action.fetch("with")
-  abort "action must use config-file" unless with["config-file"] == "${{ inputs.config-file }}"
-  abort "action must use manifest-file" unless with["manifest-file"] == "${{ inputs.manifest-file }}"
-  abort "standalone release-type bypasses manifest config" if with.key?("release-type")
-  puts "PASS Release Please uses generated or custom config with manifest mode"
+  abort "default mode must select standalone release-type" unless with["release-type"].include?("inputs.release-type")
+  abort "custom config mode must suppress standalone release-type" unless with["release-type"].include?("inputs.config-file == ")
+  abort "config-file must only be passed in manifest mode" unless with["config-file"].include?("inputs.config-file != ")
+  abort "manifest-file must only be passed in manifest mode" unless with["manifest-file"].include?("inputs.config-file != ")
+  puts "PASS Release Please selects standalone or committed manifest config mode"
 ' .github/workflows/release-please.yml

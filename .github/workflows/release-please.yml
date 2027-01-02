@@ -39,10 +39,10 @@ on:
         type: string
         default: ''
       config-file:
-        description: Path to the repository-specific Release Please configuration.
+        description: Optional committed Release Please configuration; setting it selects manifest mode.
         required: false
         type: string
-        default: release-please-config.json
+        default: ''
       manifest-file:
         description: Path to the repository-specific Release Please manifest.
         required: false
@@ -90,48 +90,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
-      - name: Create shared Release Please configuration
-        if: ${{ inputs.config-file == 'release-please-config.json' }}
-        shell: bash
-        run: |
-          cat > "${{ inputs.config-file }}" <<'EOF'
-          {
-            "release-type": "${{ inputs.release-type }}",
-            "version-file": "${{ inputs.version-file }}",
-            "component": "${{ inputs.component }}",
-            "initial-version": "${{ inputs.initial-version }}",
-            "release-as": "${{ inputs.release-as }}",
-            "last-release-sha": "${{ inputs.last-release-sha }}",
-            "exclude-paths": [
-              ".github/workflows"
-            ],
-            "changelog-sections": [
-              { "type": "feat", "section": "🚀 Features" },
-              { "type": "fix", "section": "🐛 Fixes" },
-              { "type": "perf", "section": "⚡ Performance" },
-              { "type": "docs", "section": "📚 Documentation" },
-              { "type": "deps", "section": "📦 Dependencies" },
-              { "type": "refactor", "section": "🧹 Refactoring" },
-              { "type": "chore", "section": "🔧 Maintenance" }
-            ],
-            "packages": {
-              ".": {
-                "release-type": "${{ inputs.release-type }}",
-                "version-file": "${{ inputs.version-file }}",
-                "component": "${{ inputs.component }}",
-                "initial-version": "${{ inputs.initial-version }}",
-                "release-as": "${{ inputs.release-as }}"
-              }
-            }
-          }
-          EOF
-
       - name: Run Release Please
         id: release
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
-          config-file: ${{ inputs.config-file }}
-          manifest-file: ${{ inputs.manifest-file }}
+          release-type: ${{ inputs.config-file == '' && inputs.release-type || '' }}
+          config-file: ${{ inputs.config-file != '' && inputs.config-file || '' }}
+          manifest-file: ${{ inputs.config-file != '' && inputs.manifest-file || '' }}
           target-branch: ${{ inputs.target-branch }}
           release-as: ${{ inputs.release-as }}
 
