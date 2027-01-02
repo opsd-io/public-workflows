@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/opsd-io/public-workflows/compare/v1.0.0...v1.0.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **release:** select configuration mode explicitly ([#65](https://github.com/opsd-io/public-workflows/issues/65)) ([4f337b5](https://github.com/opsd-io/public-workflows/commit/4f337b56e871acc71d9ca1bf8a4dbe29969498d1))
+* **release:** use manifest config consistently ([#63](https://github.com/opsd-io/public-workflows/issues/63)) ([ba65a9a](https://github.com/opsd-io/public-workflows/commit/ba65a9a10b97071fd2b4f9e56b89ba828242ba41))
+
 ## 1.0.0 (2027-01-01)
 
 
