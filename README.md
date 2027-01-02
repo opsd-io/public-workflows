@@ -120,6 +120,20 @@ manifest files ineffective. For a deliberate repository-specific exception,
 commit a custom config file and set `config-file` to its path. The workflow then
 skips generating the shared config and still passes the selected manifest file.
 
+Current callers use these settings:
+
+| Caller workflow | Strategy and settings | Purpose |
+| --- | --- | --- |
+| `public-workflows/.github/workflows/opsd-release-please.yml` | `simple` | Releases this workflow repository. |
+| `opsd-cli/.github/workflows/opsd-release-please.yml` | `ruby`, `lib/opsd/version.rb`, component `opsd`, initial version `0.1.0`; also candidate qualification, CLI coverage, and bundle publication | Keeps the gem source version, release and CLI artifacts aligned. |
+| `modules-digitalocean/.github/workflows/opsd-release-please.yml` | `simple`, initial version `0.1.0` | Releases the DigitalOcean module. |
+| `modules-kubernetes/.github/workflows/opsd-release-please.yml` | `simple`, initial version `0.1.0` | Releases the Kubernetes module. |
+
+These callers use the generated shared config; none sets a custom `config-file`
+or `manifest-file`. The module repositories reference this workflow at `main`;
+the CLI currently pins a workflow commit and must update that pin before the
+manifest-mode fix can affect its releases.
+
 For repositories whose source contains a release version, pass the matching
 strategy and version file. For example, a Ruby application can use:
 
