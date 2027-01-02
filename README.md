@@ -109,7 +109,16 @@ jobs:
       release-type: terraform-module
 ```
 
-The workflow creates or updates a release PR and, after that PR is merged, creates the version tag and GitHub release. It applies a shared release-notes layout with `🚀 Features` first, followed by fixes, performance, documentation, dependencies, refactoring, and maintenance. Repositories should use Conventional Commits, for example `feat: add ...` or `fix: correct ...`. A repository can still provide its own `release-please-config.json` when it needs a deliberate exception.
+The workflow creates or updates a release PR and, after that PR is merged, creates the version tag and GitHub release. It applies a shared release-notes layout with `🚀 Features` first, followed by fixes, performance, documentation, dependencies, refactoring, and maintenance. Repositories should use Conventional Commits, for example `feat: add ...` or `fix: correct ...`.
+
+The reusable workflow runs Release Please in manifest mode. By default it writes
+`release-please-config.json` from the inputs and passes that file together with
+`.release-please-manifest.json` to the action. The `release-type` input configures
+the generated package; it is not passed as the action's standalone `release-type`
+option because that option selects a different mode and makes the config and
+manifest files ineffective. For a deliberate repository-specific exception,
+commit a custom config file and set `config-file` to its path. The workflow then
+skips generating the shared config and still passes the selected manifest file.
 
 For repositories whose source contains a release version, pass the matching
 strategy and version file. For example, a Ruby application can use:
