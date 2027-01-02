@@ -8,6 +8,10 @@ ruby -ryaml -e '
   inputs = workflow_call.fetch("inputs")
   abort "release type should remain a wrapper input" unless inputs.key?("release-type")
   abort "manifest config must be opt-in" unless inputs.dig("config-file", "default") == ""
+  tag_output = workflow_call.dig("outputs", "released-tag", "value")
+  quote = 39.chr
+  expected_tag_output = "${{ jobs.release.outputs.release_created == #{quote}true#{quote} && jobs.release.outputs.tag_name || #{quote}#{quote} }}"
+  abort "released-tag must be empty unless Release Please created a release" unless tag_output == expected_tag_output
   steps = workflow.fetch("jobs").fetch("release").fetch("steps")
   abort "workflow must not generate an ephemeral manifest config" if steps.any? { |step| step["name"] == "Create shared Release Please configuration" }
 
